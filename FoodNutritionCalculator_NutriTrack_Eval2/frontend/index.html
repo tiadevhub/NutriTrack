@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>NutriTrack | Food Nutrition Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23256b53'/%3E%3Ctext x='32' y='44' font-size='38' text-anchor='middle' fill='white'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-fav" viewBox="0 0 24 24"><path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/></symbol>
+  <symbol id="i-insights" viewBox="0 0 24 24"><path d="M5 19V11M12 19V5M19 19v-6"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14 6a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/></symbol>
+  <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+  <symbol id="i-lab" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></symbol>
+</svg>
+
+<div class="mobile-brand"><span class="brand-icon" aria-hidden="true">✦</span><strong>NutriTrack</strong></div>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">✦</span><div><strong>NutriTrack</strong><small>Food &amp; Nutrition Planner</small></div></div>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button type="button" class="tab active" data-view="dashboard"><svg><use href="#i-today"/></svg><span>Today</span></button>
+      <button type="button" class="tab" data-view="planner"><svg><use href="#i-plan"/></svg><span>Plan</span></button>
+      <button type="button" class="tab" data-view="favourites"><svg><use href="#i-fav"/></svg><span>Favourites</span><em class="tab-count" id="favTabCount">0</em></button>
+      <button type="button" class="tab" data-view="insights"><svg><use href="#i-insights"/></svg><span>Insights</span></button>
+      <button type="button" class="tab" data-view="report"><svg><use href="#i-report"/></svg><span>Report</span></button>
+      <button type="button" class="tab" data-view="tools"><svg><use href="#i-tools"/></svg><span>Tools</span></button>
+      <button type="button" class="tab" data-view="data"><svg><use href="#i-data"/></svg><span>Data</span></button>
+      <button type="button" class="tab" data-view="lab"><svg><use href="#i-lab"/></svg><span>Lab</span></button>
+    </nav>
+    <div class="rail-foot">
+      <span class="server-status" id="serverStatus">Connecting…</span>
+    </div>
+  </aside>
+
+  <main class="page">
+    <!-- TODAY -->
+    <section class="view active" id="view-dashboard">
+      <section class="hero">
+        <div class="hero-text">
+          <p class="hero-date" id="todayDate">&nbsp;</p>
+          <h1>Eat well. <em>Feel well.</em></h1>
+          <p class="hero-copy">Your numbers update automatically whenever you add, remove or change a food.</p>
+          <span class="pill" id="goalStatus">In progress</span>
+        </div>
+        <div class="hero-marks" aria-hidden="true"><span class="hero-star">✦</span><span class="hero-mark">🥑</span></div>
+      </section>
+
+      <div class="today-top">
+        <figure class="plate" aria-label="Calories eaten against your goal, split by meal">
+          <svg viewBox="0 0 340 340" id="plateSvg" role="img">
+            <circle class="plate-rim" cx="170" cy="170" r="160"/>
+            <circle class="plate-well" cx="170" cy="170" r="100"/>
+            <g transform="rotate(-90 170 170)" id="plateArcs"></g>
+          </svg>
+          <div class="plate-centre">
+            <strong id="remainingValue">2000</strong>
+            <span id="remainingLabel">kcal left</span>
+          </div>
+        </figure>
+
+        <div class="today-side">
+          <dl class="trio">
+            <div><dt>Eaten</dt><dd id="calories">0</dd></div>
+            <div><dt>Goal</dt><dd id="goalValue">2000</dd></div>
+            <div><dt id="goalPercentLabel">Used</dt><dd id="goalPercent">0%</dd></div>
+          </dl>
+          <ul class="legend" id="mealBars"></ul>
+          <form id="goalForm" class="inline-form">
+            <input type="number" id="goalInput" min="500" max="10000" placeholder="New goal (500–10000)" aria-label="New calorie goal">
+            <button class="button">Update goal</button>
+          </form>
+          <p id="remaining" class="sr-only"></p>
+        </div>
+      </div>
+
+      <section class="block">
+        <h2>Nutrient targets</h2>
+        <p class="muted">Worked out from your goal: protein 20%, carbs 50%, fat 30% of calories, fibre 14 g per 1000 kcal.</p>
+        <div id="nutrientBars" class="nutrient-grid"></div>
+      </section>
+
+      <div class="cols-3">
+        <section class="block">
+          <h2>By food group</h2>
+          <div id="catBars" class="bars"></div>
+        </section>
+        <section class="block">
+          <h2>Biggest contributors</h2>
+          <ol id="topList" class="rank"></ol>
+          <p class="muted small" id="distinctNote"></p>
+        </section>
+        <section class="block">
+          <h2>Fits what you have left</h2>
+          <p class="muted small" id="fitNote"></p>
+          <ul id="fitList" class="fit-list"></ul>
+        </section>
+      </div>
+
+      <section class="block">
+        <div class="head-row"><h2>Live activity</h2><span class="muted small" id="activityMeta"></span></div>
+        <ul id="activityList" class="activity"></ul>
+      </section>
+    </section>
+
+    <!-- PLAN -->
+    <section class="view" id="view-planner">
+      <header class="view-head"><div><h1>Plan</h1><p class="muted">Pick foods on the left, shape your day on the right.</p></div>
+        <div class="mini-meter"><strong id="miniCalories">0</strong><span> / <span id="miniGoal">2000</span> kcal</span>
+          <div class="track"><div id="miniBar" class="fill"></div></div></div>
+      </header>
+      <div class="plan-grid">
+        <section class="food-panel">
+          <div class="head-row"><h2>Food library</h2><span class="count" id="foodCount">40 foods</span></div>
+          <div class="segmented" role="group" aria-label="Show foods">
+            <button type="button" class="seg active" id="showAll">All foods</button>
+            <button type="button" class="seg" id="showFav">Favourites only</button>
+          </div>
+          <div class="filters">
+            <input id="searchInput" type="search" placeholder="Search foods…" aria-label="Search foods">
+            <select id="categorySelect" aria-label="Category"><option>All</option><option>Fruits</option><option>Vegetables</option><option>Grains</option><option>Protein Foods</option><option>Dairy</option></select>
+            <select id="sortSelect" aria-label="Sort"><option value="name">Name</option><option value="calories">Lowest calories</option><option value="protein">Highest protein</option><option value="fibre">Most fibre</option><option value="carbs">Fewest carbs</option></select>
+          </div>
+          <div id="recentSearches" class="recent-searches"></div>
+          <div id="foodList" class="food-list"></div>
+          <nav class="pager" id="pager" aria-label="Food pages"></nav>
+        </section>
+        <section class="meals-panel">
+          <div class="head-row"><h2>My meals</h2><button id="saveHistory" class="button button-ghost">Save day</button></div>
+          <div id="mealSections"></div>
+          <div class="meal-total"><span>Daily fibre</span><strong id="fibre">0 g</strong></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- FAVOURITES -->
+    <section class="view" id="view-favourites">
+      <header class="view-head"><div><h1>Favourites</h1><p class="muted">Tap the star on any food in Plan to keep it here. Saved in the database.</p></div><span class="count" id="favCount">0 foods</span></header>
+      <div id="favouriteList" class="food-list fav-grid"></div>
+    </section>
+
+    <!-- INSIGHTS -->
+    <section class="view" id="view-insights">
+      <header class="view-head"><div><h1>Insights</h1><p class="muted">Built from your saved days. Today is saved automatically while you use the app.</p></div>
+        <button class="button" id="saveToday">Save today now</button></header>
+      <section class="block">
+        <h2>Last 7 saved days</h2>
+        <div id="weeklyChart" class="chart"></div>
+        <dl class="facts" id="weeklyFacts"></dl>
+      </section>
+      <section class="block">
+        <h2>Saved days</h2>
+        <div id="historyList" class="history"></div>
+      </section>
+    </section>
+
+    <!-- REPORT -->
+    <section class="view" id="view-report">
+      <header class="view-head"><div><h1>Daily report</h1><p class="muted">Everything about today in one printable page.</p></div>
+        <div class="toolbar-buttons"><button type="button" class="button button-ghost" id="refreshReport">Refresh</button><button type="button" class="button" id="printReport">Print report</button></div>
+      </header>
+      <article class="report-sheet" id="reportSheet"><p class="muted">Loading report…</p></article>
+    </section>
+
+    <!-- TOOLS -->
+    <section class="view" id="view-tools">
+      <header class="view-head"><div><h1>Tools</h1><p class="muted">Compare foods, find protein, and manage your own foods.</p></div></header>
+      <div class="cols-2">
+        <section class="block">
+          <h2>Protein picks</h2>
+          <p class="muted small">Five foods with the most protein per serving.</p>
+          <div id="recommendations" class="recommendations"></div>
+        </section>
+        <section class="block">
+          <h2>Compare two foods</h2>
+          <div class="compare-controls"><select id="compareA" aria-label="First food"></select><select id="compareB" aria-label="Second food"></select><button id="compareButton" class="button">Compare</button></div>
+          <div id="compareResult" class="compare-result muted">Choose two foods to compare their nutrition.</div>
+        </section>
+      </div>
+      <section class="block">
+        <h2>Add a custom food</h2>
+        <form id="customForm" class="custom-form">
+          <input name="name" placeholder="Food name" required aria-label="Food name">
+          <input name="serving" placeholder="Serving (e.g. 1 bowl)" value="1 serving" aria-label="Serving">
+          <select name="category" aria-label="Food category"><option>Protein Foods</option><option>Fruits</option><option>Vegetables</option><option>Grains</option><option>Dairy</option></select>
+          <input name="calories" type="number" min="0" step="0.1" placeholder="Calories" required aria-label="Calories">
+          <input name="protein" type="number" min="0" step="0.1" placeholder="Protein (g)" required aria-label="Protein">
+          <input name="carbs" type="number" min="0" step="0.1" placeholder="Carbs (g)" required aria-label="Carbs">
+          <input name="fat" type="number" min="0" step="0.1" placeholder="Fat (g)" required aria-label="Fat">
+          <input name="fibre" type="number" min="0" step="0.1" placeholder="Fibre (g)" required aria-label="Fibre">
+          <button class="button">Add food</button>
+        </form>
+      </section>
+      <section class="block">
+        <h2>Your custom foods</h2>
+        <div id="customList" class="custom-list"></div>
+      </section>
+    </section>
+
+    <!-- DATA -->
+    <section class="view" id="view-data">
+      <header class="view-head"><div><h1>Data</h1><p class="muted">Export your data as CSV files or bring foods in from a CSV file.</p></div></header>
+      <section class="block">
+        <h2>Export</h2>
+        <p class="muted small">Each export is also copied into <code>data/backups</code> with a time stamp.</p>
+        <div class="export-row">
+          <a class="button button-ghost" href="/download/foods.csv?scope=custom" download>Custom foods</a>
+          <a class="button button-ghost" href="/download/foods.csv?scope=all" download>All foods</a>
+          <a class="button button-ghost" href="/download/meals.csv" download>Today’s meals</a>
+          <a class="button button-ghost" href="/download/history.csv" download>Saved days</a>
+        </div>
+      </section>
+      <section class="block">
+        <h2>Backup and restore</h2>
+        <p class="muted small">A backup saves your custom foods and saved days as two CSV files in <code>data/backups</code>. Restoring a foods backup adds foods that are missing; restoring a days backup replaces saved days with the same date.</p>
+        <div class="export-row"><button type="button" class="button" id="backupBtn">Back up now</button></div>
+        <div id="backupList" class="custom-list"></div>
+        <div id="restoreResult" class="import-result"></div>
+      </section>
+      <section class="block">
+        <h2>Import foods</h2>
+        <p class="muted small">Columns: <code>name,category,serving,calories,protein,carbs,fat,fibre</code>. Rows with problems are skipped and listed below.</p>
+        <div class="import-row">
+          <label class="button button-ghost file-btn">Choose CSV file<input type="file" id="csvFile" accept=".csv,text/csv,text/plain"></label>
+          <button type="button" class="link-btn" id="csvExample">Fill with an example</button>
+        </div>
+        <textarea id="csvText" rows="7" spellcheck="false" placeholder="name,category,serving,calories,protein,carbs,fat,fibre"></textarea>
+        <button class="button" id="importBtn">Import foods</button>
+        <div id="importResult" class="import-result"></div>
+      </section>
+    </section>
+
+    <!-- LAB -->
+    <section class="view" id="view-lab">
+      <header class="view-head"><div><h1>Lab</h1><p class="muted">Threads, locks and the database behind the app, live.</p></div>
+        <span class="muted small" id="labServed"></span></header>
+
+      <div class="cols-2">
+        <section class="block">
+          <h2>Running threads</h2>
+          <p class="muted small">Refreshes every 3 seconds. Daemon threads end when the program ends.</p>
+          <div class="table-wrap"><table class="plain" id="threadTable"></table></div>
+        </section>
+        <section class="block">
+          <h2>Producer and consumer</h2>
+          <p class="muted small">Request threads put events in a bounded buffer with <code>put()</code>. One daemon thread takes them out with <code>take()</code> and writes them to the database and a log file. <code>wait()</code> and <code>notifyAll()</code> keep both sides in step.</p>
+          <div id="bufferBox" class="buffer"></div>
+          <h3>Database</h3>
+          <p class="muted small" id="dbUrl"></p>
+          <dl class="facts" id="dbFacts"></dl>
+        </section>
+      </div>
+
+      <section class="block">
+        <h2>Race condition</h2>
+        <p class="muted small">Several threads add 1 to the same counter. Only the synchronized counter always reaches the expected total.</p>
+        <form id="raceForm" class="inline-form">
+          <label>Threads <select id="raceThreads"><option>2</option><option selected>4</option><option>8</option></select></label>
+          <label>Increments each <select id="raceIncrements"><option>100000</option><option selected>500000</option><option>2000000</option></select></label>
+          <button class="button">Run race</button>
+        </form>
+        <div id="raceResult" class="race"></div>
+      </section>
+
+      <section class="block">
+        <h2>Thread states</h2>
+        <p class="muted small">Four threads are walked through NEW, RUNNABLE, TIMED_WAITING, BLOCKED, WAITING and TERMINATED.</p>
+        <button class="button" id="statesBtn">Run states demo</button>
+        <div id="statesResult" class="states"></div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<dialog id="editDialog" class="dialog">
+  <form method="dialog" id="editForm" class="dialog-form">
+    <h2>Edit custom food</h2>
+    <input type="hidden" name="id">
+    <label>Name<input name="name" required></label>
+    <label>Serving<input name="serving"></label>
+    <label>Category<select name="category"><option>Protein Foods</option><option>Fruits</option><option>Vegetables</option><option>Grains</option><option>Dairy</option></select></label>
+    <div class="dialog-grid">
+      <label>Calories<input name="calories" type="number" min="0" step="0.1" required></label>
+      <label>Protein (g)<input name="protein" type="number" min="0" step="0.1" required></label>
+      <label>Carbs (g)<input name="carbs" type="number" min="0" step="0.1" required></label>
+      <label>Fat (g)<input name="fat" type="number" min="0" step="0.1" required></label>
+      <label>Fibre (g)<input name="fibre" type="number" min="0" step="0.1" required></label>
+    </div>
+    <div class="dialog-actions"><button type="button" class="button button-ghost" id="editCancel">Cancel</button><button class="button" value="save">Save changes</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="script.js"></script>
+</body>
+</html>

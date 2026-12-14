@@ -1,0 +1,47 @@
+package service;
+
+public class FoodData {
+
+    public static final String[][] DATA = {
+        {"Apple","Fruit","1 medium (182 g)","95","0.5","25.1","0.3","4.4"},
+        {"Banana","Fruit","1 medium (118 g)","105","1.3","27","0.4","3.1"},
+        {"Orange","Fruit","1 medium","62","1.2","15.4","0.2","3.1"},
+        {"Mango","Fruit","1 cup pieces","99","1.4","24.7","0.6","2.6"},
+        {"Papaya","Fruit","1 cup pieces","62","0.7","15.7","0.4","2.5"},
+        {"Guava","Fruit","1 medium","68","2.6","14.3","1","5.4"},
+        {"Grapes","Fruit","1 cup","104","1.1","27.3","0.2","1.4"},
+        {"Pomegranate","Fruit","1/2 cup seeds","72","1.5","16.3","1","3.5"},
+        {"Watermelon","Fruit","1 cup diced","46","0.9","11.5","0.2","0.6"},
+        {"Pineapple","Fruit","1 cup pieces","82","0.9","21.6","0.2","2.3"},
+        {"Spinach","Vegetable","1 cup raw","7","0.9","1.1","0.1","0.7"},
+        {"Broccoli","Vegetable","1 cup chopped","31","2.6","6","0.3","2.4"},
+        {"Carrot","Vegetable","1 medium","25","0.6","6","0.1","1.7"},
+        {"Tomato","Vegetable","1 medium","22","1.1","4.8","0.2","1.5"},
+        {"Cucumber","Vegetable","1 cup sliced","16","0.7","3.8","0.1","0.5"},
+        {"Potato","Vegetable","1 medium boiled","130","2.9","29.6","0.2","2.2"},
+        {"Sweet Potato","Vegetable","1 medium baked","103","2.3","23.6","0.2","3.8"},
+        {"Cauliflower","Vegetable","1 cup","27","2.1","5.3","0.3","2.1"},
+        {"Peas","Vegetable","1/2 cup cooked","67","4.3","12.5","0.2","4.4"},
+        {"Capsicum","Vegetable","1 cup chopped","30","1","7","0.3","2.5"},
+        {"Brown Rice","Grain","1 cup cooked","216","5","45","1.8","3.5"},
+        {"White Rice","Grain","1 cup cooked","205","4.3","44.5","0.4","0.6"},
+        {"Oats","Grain","1/2 cup dry","150","5","27","3","4"},
+        {"Whole Wheat Roti","Grain","1 medium","110","3.5","22","1.2","3"},
+        {"Quinoa","Grain","1 cup cooked","222","8.1","39.4","3.6","5.2"},
+        {"Whole Wheat Bread","Grain","1 slice","80","4","14","1","2"},
+        {"Poha","Grain","1 cup cooked","180","3","35","4","2"},
+        {"Dalia","Grain","1 cup cooked","150","5","30","1","5"},
+        {"Chickpeas","Protein","1/2 cup cooked","134","7.3","22.5","2.1","6.2"},
+        {"Lentils Dal","Protein","1/2 cup cooked","115","9","20","0.4","7.8"},
+        {"Rajma","Protein","1/2 cup cooked","113","7.7","20","0.5","6.5"},
+        {"Tofu","Protein","100 g","76","8","1.9","4.8","0.3"},
+        {"Paneer","Protein","100 g","265","18.3","1.2","20.8","0"},
+        {"Almonds","Protein","28 g","164","6","6.1","14.2","3.5"},
+        {"Peanuts","Protein","28 g","161","7.3","4.6","14","2.4"},
+        {"Soybeans","Protein","1/2 cup cooked","149","14.3","7.9","7.7","5.2"},
+        {"Milk","Dairy","1 cup","122","8","12","4.8","0"},
+        {"Curd","Dairy","1 cup plain","149","8.5","11.4","8","0"},
+        {"Greek Yogurt","Dairy","170 g","100","17","6","0.7","0"},
+        {"Cheese","Dairy","28 g","113","7","0.4","9.3","0"}
+    };
+}
