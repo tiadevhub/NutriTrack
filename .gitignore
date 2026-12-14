@@ -1,0 +1,15 @@
+# Java compiled output
+*.class
+**/out/
+
+# Local database and runtime data
+**/data/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
