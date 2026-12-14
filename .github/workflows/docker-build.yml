@@ -1,0 +1,20 @@
+name: Docker build check
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'FoodNutritionCalculator_NutriTrack_Eval2/**'
+      - '.github/workflows/docker-build.yml'
+  push:
+    branches: [main]
+
+jobs:
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build NutriTrack image
+        run: docker build -t nutritrack-ci .
+        working-directory: FoodNutritionCalculator_NutriTrack_Eval2

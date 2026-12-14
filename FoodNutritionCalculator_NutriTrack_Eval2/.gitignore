@@ -1,0 +1,15 @@
+# Java build output
+out/
+*.class
+sources.txt
+
+# Runtime data (never commit user data)
+data/
+*.mv.db
+*.trace.db
+
+# IDE / OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
