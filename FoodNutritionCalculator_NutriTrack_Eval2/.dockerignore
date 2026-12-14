@@ -1,0 +1,8 @@
+out
+data
+.git
+.vscode
+.idea
+*.class
+*.mv.db
+*.trace.db
