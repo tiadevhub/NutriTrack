@@ -2,7 +2,7 @@ package web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import concurrent.ActivityLogger;
+import service.ActivityLogger;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -49,9 +49,7 @@ public class DownloadHandler implements HttpHandler {
                 }
                 file = files.exportFoods(list);
             } else if ("/download/meals.csv".equals(path)) {
-                synchronized (meals) {
-                    file = files.exportMeals(meals.getCurrentDate(), new ArrayList<Meal>(meals.getMeals().values()));
-                }
+                file = files.exportMeals(meals.getCurrentDate(), new ArrayList<Meal>(meals.getMeals().values()));
             } else if ("/download/history.csv".equals(path)) {
                 file = files.exportHistory(meals.getHistory());
             } else {
@@ -80,5 +78,3 @@ public class DownloadHandler implements HttpHandler {
         ex.getResponseBody().write(bytes);
     }
 }
-
-//this is practice comment 

@@ -35,7 +35,7 @@
       <button type="button" class="tab" data-view="report"><svg><use href="#i-report"/></svg><span>Report</span></button>
       <button type="button" class="tab" data-view="tools"><svg><use href="#i-tools"/></svg><span>Tools</span></button>
       <button type="button" class="tab" data-view="data"><svg><use href="#i-data"/></svg><span>Data</span></button>
-      <button type="button" class="tab" data-view="lab"><svg><use href="#i-lab"/></svg><span>Lab</span></button>
+      <button type="button" class="tab" data-view="wellness"><svg><use href="#i-insights"/></svg><span>Wellness</span></button>
     </nav>
     <div class="rail-foot">
       <span class="server-status" id="serverStatus">Connecting…</span>
@@ -239,44 +239,34 @@
       </section>
     </section>
 
-    <!-- LAB -->
-    <section class="view" id="view-lab">
-      <header class="view-head"><div><h1>Lab</h1><p class="muted">Threads, locks and the database behind the app, live.</p></div>
-        <span class="muted small" id="labServed"></span></header>
-
+    <!-- WELLNESS -->
+    <section class="view" id="view-wellness">
+      <header class="view-head"><div><h1>Wellness tools</h1><p class="muted">Water tracking, ingredient reminders, nutrition targets, meal ideas and diet planning.</p></div></header>
       <div class="cols-2">
         <section class="block">
-          <h2>Running threads</h2>
-          <p class="muted small">Refreshes every 3 seconds. Daemon threads end when the program ends.</p>
-          <div class="table-wrap"><table class="plain" id="threadTable"></table></div>
+          <h2>Water intake tracker</h2><p class="muted small">Track the water you drink today. Your total is saved in the database.</p>
+          <div class="bar-head"><strong id="waterTotal">0 ml</strong><span class="muted">Daily reference: 2,000 ml</span></div>
+          <div class="track"><div class="fill" id="waterProgress" style="width:0%"></div></div>
+          <p class="muted small" id="waterNote"></p><div class="inline-form" id="waterQuick"><button type="button" class="button button-ghost" data-ml="150">+150 ml</button><button type="button" class="button button-ghost" data-ml="250">+250 ml</button><button type="button" class="button button-ghost" data-ml="500">+500 ml</button><button type="button" class="button button-ghost" id="waterReset">Reset today</button></div>
+          <form id="waterForm" class="inline-form"><label>Add water (ml)<input id="waterAmount" type="number" min="1" max="2000" value="250" required></label><button class="button">Add water</button></form>
         </section>
+        <section class="block"><h2>Nutrition goal achievement</h2><p class="muted small">Shows your current daily target progress and weekly consistency.</p><div id="goalAchievement" class="custom-list"></div></section>
+        <section class="block"><h2>Nutrition deficiency alerts</h2><p class="muted small">Compares today's intake with your configured nutrition targets. This is a tracking reminder, not a medical diagnosis.</p><div id="deficiencyAlerts" class="custom-list"></div></section>
         <section class="block">
-          <h2>Producer and consumer</h2>
-          <p class="muted small">Request threads put events in a bounded buffer with <code>put()</code>. One daemon thread takes them out with <code>take()</code> and writes them to the database and a log file. <code>wait()</code> and <code>notifyAll()</code> keep both sides in step.</p>
-          <div id="bufferBox" class="buffer"></div>
-          <h3>Database</h3>
-          <p class="muted small" id="dbUrl"></p>
-          <dl class="facts" id="dbFacts"></dl>
+          <h2>Food allergy / ingredient list</h2><p class="muted small">Save ingredients you need to avoid. Review food labels before eating; this list is a reminder, not a medical allergy detector.</p>
+          <form id="allergyForm" class="inline-form"><label>Ingredient<input id="allergyInput" maxlength="80" placeholder="e.g. peanuts" required></label><button class="button">Add</button></form>
+          <div id="allergyList" class="custom-list"></div>
         </section>
       </div>
-
-      <section class="block">
-        <h2>Race condition</h2>
-        <p class="muted small">Several threads add 1 to the same counter. Only the synchronized counter always reaches the expected total.</p>
-        <form id="raceForm" class="inline-form">
-          <label>Threads <select id="raceThreads"><option>2</option><option selected>4</option><option>8</option></select></label>
-          <label>Increments each <select id="raceIncrements"><option>100000</option><option selected>500000</option><option>2000000</option></select></label>
-          <button class="button">Run race</button>
-        </form>
-        <div id="raceResult" class="race"></div>
-      </section>
-
-      <section class="block">
-        <h2>Thread states</h2>
-        <p class="muted small">Four threads are walked through NEW, RUNNABLE, TIMED_WAITING, BLOCKED, WAITING and TERMINATED.</p>
-        <button class="button" id="statesBtn">Run states demo</button>
-        <div id="statesResult" class="states"></div>
-      </section>
+      <header class="view-head"><div><h2>Meal ideas &amp; planning</h2><p class="muted">Get meal suggestions, a simple daily plan and find foods by nutrient.</p></div></header>
+      <div class="cols-2">
+        <section class="block">
+          <h2>Recipe ideas</h2><p class="muted small">Meal ideas built from your library (protein + grain + vegetable), with calories and protein; foods matching your ingredient reminders are skipped.</p>
+          <button class="button button-ghost" id="recipeRefresh">Suggest meal ideas</button><div id="recipeList" class="custom-list"></div>
+        </section>
+        <section class="block"><h2>Personalized diet plan</h2><p class="muted small">Builds a simple food plan from foods already present in your library and your current calorie goal.</p><button class="button button-ghost" id="dietPlanBtn">Generate my plan</button><div id="dietPlanResult" class="custom-list"></div></section>
+        <section class="block span-all"><h2>Nutrient-based food search</h2><p class="muted small">Filter your food library by nutrient and minimum amount per serving.</p><form id="nutrientSearchForm" class="inline-form"><label>Nutrient<select id="nutrientName"><option value="protein">Protein (g)</option><option value="fibre">Fibre (g)</option><option value="carbs">Carbs (g)</option><option value="fat">Fat (g)</option><option value="calories">Calories</option></select></label><label>Minimum<input id="nutrientMinimum" type="number" min="0" step="0.1" value="5"></label><button class="button">Search</button></form><div id="nutrientResults" class="custom-list"></div></section>
+      </div>
     </section>
   </main>
 </div>

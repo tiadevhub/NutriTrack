@@ -73,6 +73,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cols-3 > .block, .cols-2 > .block { margin-bottom: 1.2rem; }
 .cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 1.2rem; }
 .cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 1.2rem; }
+.cols-2 > .span-all { grid-column: 1 / -1; }
 .count { font: 600 .85rem var(--body); color: var(--muted); }
 
 /* ---------- controls ---------- */
@@ -230,24 +231,6 @@ table.plain th:first-child, table.plain td:first-child { width: 38%; }
 .file-btn input { display: none; }
 .import-result { margin-top: 1rem; }
 .import-result ul { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
-
-/* ---------- lab ---------- */
-.state-chip { display: inline-block; padding: .05rem .55rem; border-radius: 99px; font: 600 .74rem ui-monospace, Consolas, monospace; background: var(--track); }
-.st-RUNNABLE { background: color-mix(in srgb, var(--leaf) 25%, transparent); color: var(--leaf); }
-.st-BLOCKED { background: color-mix(in srgb, var(--chilli) 22%, transparent); color: var(--chilli); }
-.st-WAITING { background: color-mix(in srgb, var(--indigo) 22%, transparent); color: var(--indigo); }
-.st-TIMED_WAITING { background: color-mix(in srgb, var(--amber) 30%, transparent); color: #7a5410; }
-.st-NEW, .st-TERMINATED { color: var(--muted); }
-.buffer { margin: 1rem 0; }
-.buffer-slots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin: .5rem 0; }
-.buffer-slots i { height: 18px; border-radius: 3px; background: var(--track); }
-.buffer-slots i.on { background: var(--accent); }
-.race { display: grid; gap: .9rem; margin-top: 1rem; max-width: 640px; }
-.race-row .bar-head b.bad { color: var(--chilli); }
-.race-row .bar-head b.good { color: var(--leaf); }
-.states { margin-top: 1rem; display: grid; gap: 1.2rem; }
-.states h4 { font-size: 1rem; margin-bottom: .3rem; }
-.trace { margin: .3rem 0 0; padding-left: 1.2rem; color: var(--muted); font-size: .88rem; }
 
 /* ---------- report ---------- */
 .report-sheet { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1.2rem, 3vw, 2.4rem); }

@@ -51,6 +51,9 @@ public class Database {
                 + "log_date VARCHAR(10) PRIMARY KEY, calories DOUBLE NOT NULL, protein DOUBLE NOT NULL, "
                 + "carbs DOUBLE NOT NULL, fat DOUBLE NOT NULL, fibre DOUBLE NOT NULL, goal DOUBLE NOT NULL, "
                 + "summary VARCHAR(500) NOT NULL)");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS water_log (log_date VARCHAR(10) PRIMARY KEY, amount_ml INT NOT NULL)");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS user_allergies (allergy VARCHAR(80) PRIMARY KEY)");
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS shopping_items (id BIGINT PRIMARY KEY, item VARCHAR(100) NOT NULL)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS activity_log ("
                 + "id BIGINT PRIMARY KEY, created_at VARCHAR(30) NOT NULL, thread_name VARCHAR(60) NOT NULL, "
                 + "message VARCHAR(200) NOT NULL)");

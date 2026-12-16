@@ -2,13 +2,8 @@ package web;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
-import concurrent.ActivityLogger;
-import concurrent.AutoSaver;
-import concurrent.ConcurrencyLab;
-import concurrent.RequestExecutor;
-import concurrent.ThreadMonitor;
+import service.ActivityLogger;
 import db.ActivityDao;
-import db.Database;
 import java.io.*;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -27,19 +22,17 @@ public class ApiHandler implements HttpHandler {
     private final FileService fileService;
     private final ActivityLogger activity;
     private final ActivityDao activityDao;
-    private final AutoSaver autoSaver;
-    private final RequestExecutor executor;
+    private final WellnessService wellness;
 
     public ApiHandler(FoodService fs, MealService ms, ReportService rs, FileService files,
-                      ActivityLogger activity, ActivityDao activityDao, AutoSaver autoSaver, RequestExecutor executor) {
+                      ActivityLogger activity, ActivityDao activityDao) {
         foodService = fs;
         mealService = ms;
         reportService = rs;
         fileService = files;
         this.activity = activity;
         this.activityDao = activityDao;
-        this.autoSaver = autoSaver;
-        this.executor = executor;
+        try { this.wellness = new WellnessService(); } catch (SQLException e) { throw new IllegalStateException(e); }
     }
 
     public void handle(HttpExchange ex) throws IOException {
@@ -166,16 +159,31 @@ public class ApiHandler implements HttpHandler {
                 int limit = Validator.integer(value(params,"limit","15"), "Limit");
                 if (limit < 1 || limit > 100) throw new InvalidInputException("Limit must be between 1 and 100.");
                 response = Json.activity(activityDao.latest(limit));
-            } else if ("/api/system".equals(path) && "GET".equals(method)) {
-                response = systemResponse();
-            } else if ("/api/lab/race".equals(path) && "GET".equals(method)) {
-                int threads = Validator.integer(value(params,"threads","4"), "Threads");
-                int increments = Validator.integer(value(params,"increments","100000"), "Increments");
-                if (threads < 2 || threads > 8) throw new InvalidInputException("Threads must be between 2 and 8.");
-                if (increments < 1000 || increments > 5000000) throw new InvalidInputException("Increments must be between 1000 and 5000000.");
-                response = raceResponse(ConcurrencyLab.race(threads, increments));
-            } else if ("/api/lab/states".equals(path) && "GET".equals(method)) {
-                response = statesResponse(ConcurrencyLab.states());
+            } else if ("/api/wellness".equals(path) && "GET".equals(method)) {
+                response = "{\"waterMl\":" + wellness.waterToday() + ",\"allergies\":" + Json.stringArray(new ArrayList<String>(wellness.allergies())) + ",\"shopping\":" + Json.stringArray(new ArrayList<String>(wellness.shopping())) + "}";
+            } else if ("/api/water/add".equals(path) && "POST".equals(method)) {
+                int ml = Validator.integer(value(params,"ml",""), "Water amount");
+                int total = wellness.addWater(ml);
+                response = "{\"waterMl\":" + total + ",\"message\":\"Water intake updated.\"}";
+            } else if ("/api/water/reset".equals(path) && "POST".equals(method)) {
+                wellness.resetWater();
+                response = "{\"waterMl\":0,\"message\":\"Today's water total was reset.\"}";
+            } else if ("/api/allergies/check".equals(path) && "GET".equals(method)) {
+                Food checked = foodService.findById(Validator.integer(value(params,"id",""), "Food ID"));
+                ArrayList<String> matches = new ArrayList<String>();
+                String searchable = (checked.getName() + " " + checked.getCategory() + " " + checked.getServing()).toLowerCase(Locale.ROOT);
+                for (String allergy : wellness.allergies()) if (searchable.contains(allergy.toLowerCase(Locale.ROOT))) matches.add(allergy);
+                response = "{\"matches\":" + Json.stringArray(matches) + "}";
+            } else if ("/api/allergies/add".equals(path) && "POST".equals(method)) {
+                wellness.addAllergy(value(params,"allergy","")); response = "{\"message\":\"Allergy saved.\"}";
+            } else if ("/api/allergies/remove".equals(path) && "POST".equals(method)) {
+                wellness.removeAllergy(value(params,"allergy","")); response = "{\"message\":\"Allergy removed.\"}";
+            } else if ("/api/shopping/add".equals(path) && "POST".equals(method)) {
+                wellness.addShopping(value(params,"item","")); response = "{\"message\":\"Shopping item added.\"}";
+            } else if ("/api/shopping/remove".equals(path) && "POST".equals(method)) {
+                wellness.removeShopping(value(params,"item","")); response = "{\"message\":\"Shopping item removed.\"}";
+            } else if ("/api/recipes".equals(path) && "GET".equals(method)) {
+                response = recipeResponse(parseShuffle(value(params,"shuffle","0")));
             } else if ("/api/import".equals(path) && "POST".equals(method)) {
                 ImportResult result = fileService.importFoods(value(params,"csv",""), foodService);
                 activity.log("Imported foods from CSV: " + result.imported + " added, " + result.skipped + " skipped");
@@ -201,6 +209,8 @@ public class ApiHandler implements HttpHandler {
             }
             send(ex,status,response);
         } catch (FoodNotFoundException | InvalidInputException | InvalidGoalException ex2) {
+            send(ex,400,"{\"error\":" + Json.quote(ex2.getMessage()) + "}");
+        } catch (IllegalArgumentException ex2) {
             send(ex,400,"{\"error\":" + Json.quote(ex2.getMessage()) + "}");
         } catch (SQLException ex2) {
             ex2.printStackTrace();
@@ -238,7 +248,7 @@ public class ApiHandler implements HttpHandler {
     // Reads that walk several collections hold the MealService lock for the whole response,
     // so the numbers in one response always belong to the same moment.
     private String mealResponse() {
-        synchronized (mealService) {
+        {
             StringBuilder b = new StringBuilder();
             b.append("{\"meals\":").append(Json.meals(mealService.getMeals(), foodService));
             b.append(",\"date\":").append(Json.quote(mealService.getCurrentDate()));
@@ -267,7 +277,7 @@ public class ApiHandler implements HttpHandler {
     }
 
     private String reportResponse() {
-        synchronized (mealService) {
+        {
             StringBuilder b = new StringBuilder();
             double calories = mealService.total(NutritionInfo.CALORIES);
             b.append("{\"date\":").append(Json.quote(mealService.getCurrentDate()));
@@ -299,7 +309,7 @@ public class ApiHandler implements HttpHandler {
     }
 
     private String analyticsResponse() {
-        synchronized (mealService) {
+        {
             StringBuilder b = new StringBuilder("{\"categories\":{");
             LinkedHashMap<String, Double> cats = reportService.caloriesByCategory();
             Iterator<Map.Entry<String, Double>> it = cats.entrySet().iterator();
@@ -336,56 +346,55 @@ public class ApiHandler implements HttpHandler {
         return b.append("}").toString();
     }
 
-    private String systemResponse() throws SQLException {
-        StringBuilder b = new StringBuilder("{\"threads\":[");
-        List<ThreadMonitor.Info> list = ThreadMonitor.snapshot();
-        for (int i = 0; i < list.size(); i++) {
-            if (i > 0) b.append(",");
-            ThreadMonitor.Info t = list.get(i);
-            b.append("{\"name\":").append(Json.quote(t.name)).append(",\"state\":").append(Json.quote(t.state))
-                .append(",\"daemon\":").append(t.daemon).append(",\"priority\":").append(t.priority).append("}");
-        }
-        b.append("],\"totalThreads\":").append(ThreadMonitor.totalThreads());
-        b.append(",\"requestsServed\":").append(executor.getCount());
-        b.append(",\"currentThread\":").append(Json.quote(Thread.currentThread().getName()));
-        b.append(",\"logger\":{\"produced\":").append(activity.getProduced()).append(",\"consumed\":").append(activity.getConsumed())
-            .append(",\"queued\":").append(activity.getQueued()).append(",\"capacity\":").append(activity.getCapacity()).append("}");
-        b.append(",\"autoSaver\":{\"intervalSeconds\":").append(autoSaver.getIntervalSeconds())
-            .append(",\"runs\":").append(autoSaver.getRuns()).append(",\"lastRun\":").append(Json.quote(autoSaver.getLastRun())).append("}");
-        b.append(",\"database\":{\"url\":").append(Json.quote(Database.URL))
-            .append(",\"foods\":").append(Database.countRows("foods"))
-            .append(",\"favourites\":").append(Database.countRows("favourites"))
-            .append(",\"mealEntries\":").append(Database.countRows("meal_entries"))
-            .append(",\"savedDays\":").append(Database.countRows("day_history"))
-            .append(",\"activity\":").append(Database.countRows("activity_log")).append("}");
-        return b.append("}").toString();
+    private int parseShuffle(String raw) {
+        try { return Math.abs(Integer.parseInt(raw.trim())) % 1000; } catch (NumberFormatException e) { return 0; }
     }
 
-    private String raceResponse(ConcurrencyLab.RaceResult r) {
-        return "{\"threads\":" + r.threads + ",\"increments\":" + r.increments + ",\"expected\":" + r.expected
-            + ",\"unsafe\":{\"value\":" + r.unsafeValue + ",\"ms\":" + r.unsafeMs + "}"
-            + ",\"volatile\":{\"value\":" + r.volatileValue + ",\"ms\":" + r.volatileMs + "}"
-            + ",\"synchronized\":{\"value\":" + r.syncValue + ",\"ms\":" + r.syncMs + "}}";
+    private boolean matchesAvoid(Food f, List<String> avoid) {
+        String searchable = (f.getName() + " " + f.getCategory() + " " + f.getServing()).toLowerCase(Locale.ROOT);
+        for (String a : avoid) if (searchable.contains(a.toLowerCase(Locale.ROOT))) return true;
+        return false;
     }
 
-    private String statesResponse(ConcurrencyLab.StateReport report) {
-        StringBuilder b = new StringBuilder("{\"phases\":[");
-        boolean firstPhase = true;
-        for (Map.Entry<String, List<String[]>> phase : report.phases.entrySet()) {
-            if (!firstPhase) b.append(",");
-            firstPhase = false;
-            b.append("{\"title\":").append(Json.quote(phase.getKey())).append(",\"rows\":[");
-            List<String[]> rows = phase.getValue();
-            for (int i = 0; i < rows.size(); i++) {
-                String[] r = rows.get(i);
-                if (i > 0) b.append(",");
-                b.append("{\"name\":").append(Json.quote(r[0])).append(",\"state\":").append(Json.quote(r[1]))
-                    .append(",\"daemon\":").append(r[2]).append(",\"priority\":").append(r[3]).append("}");
+    private List<Food> safeFoods(String category, String sort, List<String> avoid) {
+        List<Food> out = new ArrayList<>();
+        for (Food f : foodService.search("", category, sort, false)) if (!matchesAvoid(f, avoid)) out.add(f);
+        return out;
+    }
+
+    /** Builds meal ideas from the real library: protein + grain + vegetable, skipping saved ingredient reminders. */
+    private String recipeResponse(int shuffle) throws SQLException {
+        List<String> avoid = wellness.allergies();
+        List<Food> protein = safeFoods("Protein Foods", "name", avoid);
+        List<Food> grains = safeFoods("Grains", "name", avoid);
+        List<Food> veg = safeFoods("Vegetables", "name", avoid);
+        List<Food> fruit = safeFoods("Fruits", "name", avoid);
+        StringBuilder b = new StringBuilder("{\"ideas\":[");
+        int count = 0;
+        for (int i = 0; i < 4; i++) {
+            List<Food> picked = new ArrayList<>();
+            if (!protein.isEmpty()) picked.add(protein.get((shuffle + i) % protein.size()));
+            if (!grains.isEmpty()) picked.add(grains.get((shuffle + i * 2) % grains.size()));
+            if (!veg.isEmpty()) picked.add(veg.get((shuffle + i * 3) % veg.size()));
+            if (i % 2 == 1 && !fruit.isEmpty()) picked.add(fruit.get((shuffle + i) % fruit.size()));
+            if (picked.size() < 2) continue;
+            double kcal = 0, prot = 0, fibre = 0;
+            StringBuilder items = new StringBuilder("[");
+            for (int k = 0; k < picked.size(); k++) {
+                Food f = picked.get(k);
+                kcal += f.getCalories(); prot += f.getProtein(); fibre += f.getFibre();
+                if (k > 0) items.append(',');
+                items.append(Json.quote(f.getName() + " (" + f.getServing() + ")"));
             }
-            b.append("]}");
+            items.append(']');
+            if (count++ > 0) b.append(',');
+            b.append("{\"name\":").append(Json.quote("Idea " + count + ": " + picked.get(0).getName() + " plate"))
+             .append(",\"items\":").append(items)
+             .append(",\"calories\":").append(Json.num(kcal))
+             .append(",\"protein\":").append(Json.num(prot))
+             .append(",\"fibre\":").append(Json.num(fibre)).append('}');
         }
-        b.append("],\"trace\":").append(Json.stringArray(new ArrayList<String>(report.trace))).append("}");
-        return b.toString();
+        return b.append("],\"skipped\":").append(Json.stringArray(new ArrayList<String>(avoid))).append('}').toString();
     }
 
     private String importResponse(ImportResult r) {

@@ -5,21 +5,21 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import concurrent.ActivityEvent;
+import service.ActivityEvent;
 
-/** Stores the activity feed written by the logger thread. */
+/** Stores the activity feed synchronously. */
 public class ActivityDao {
     private long nextId = -1;
 
-    /** Only the single logger thread calls this, but the method is synchronized to be safe. */
-    public synchronized void insert(ActivityEvent e) throws SQLException {
+    /** Inserts one activity event immediately. */
+    public void insert(ActivityEvent e) throws SQLException {
         try (Connection con = Database.connect()) {
             if (nextId < 0) nextId = maxId(con) + 1;
             try (PreparedStatement ps = con.prepareStatement(
                     "INSERT INTO activity_log (id, created_at, thread_name, message) VALUES (?,?,?,?)")) {
                 ps.setLong(1, nextId++);
                 ps.setString(2, e.getTime());
-                ps.setString(3, e.getThreadName());
+                ps.setString(3, e.getSource());
                 ps.setString(4, e.getMessage());
                 ps.executeUpdate();
             }

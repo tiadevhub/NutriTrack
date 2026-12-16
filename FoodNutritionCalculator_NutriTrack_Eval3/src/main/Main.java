@@ -13,7 +13,6 @@ import web.WebServer;
 
 public class Main {
     public static void main(String[] args) {
-        Thread.currentThread().setName("main");
         try {
             Database.loadDriver();           // JDBC step 1: load the driver
             Database.createTables();         // JDBC step 2-3: connect and create tables with Statement

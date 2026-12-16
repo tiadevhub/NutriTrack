@@ -20,11 +20,8 @@ import utility.Page;
 import utility.ProteinComparator;
 
 /**
- * Food catalogue. The database (JDBC) is the permanent store, the collections below are the fast working copy.
- * Every public method is synchronized: several request threads share this one object, and the intrinsic lock
- * makes each operation atomic and visible to the other threads.
- *
- * Lock order rule (avoids deadlock): MealService lock first, FoodService lock second - never the reverse.
+ * Food catalogue. The database (JDBC) is the permanent store, the collections below are the working copy.
+ * Operations are performed synchronously; no application-managed worker threads or locking are used.
  */
 public class FoodService {
 
@@ -67,9 +64,9 @@ public class FoodService {
         foodDao.createAll(seed);
     }
 
-    public synchronized ArrayList<Food> getAll() { return new ArrayList<>(foods); }
+    public ArrayList<Food> getAll() { return new ArrayList<>(foods); }
 
-    public synchronized Food findById(int id) throws FoodNotFoundException {
+    public Food findById(int id) throws FoodNotFoundException {
         Food food = byId.get(Integer.valueOf(id));
         if (food == null) throw new FoodNotFoundException("Food ID " + id + " was not found.");
         return food;
@@ -84,7 +81,7 @@ public class FoodService {
     /** Comparator built from a method reference: least carbohydrate first. */
     private static final Comparator<Food> BY_CARBS = Comparator.comparingDouble(Food::getCarbs).thenComparing(Food::getName);
 
-    public synchronized ArrayList<Food> search(String query, String category, String sort, boolean favouritesOnly) {
+    public ArrayList<Food> search(String query, String category, String sort, boolean favouritesOnly) {
         String q = query == null ? "" : query.trim().toLowerCase();
         boolean anyCategory = category == null || category.length() == 0 || category.equalsIgnoreCase("All");
 
@@ -108,13 +105,13 @@ public class FoodService {
     }
 
     /** One page of the search result (Page<Food> is a generic class). */
-    public synchronized Page<Food> searchPage(String query, String category, String sort,
+    public Page<Food> searchPage(String query, String category, String sort,
                                               boolean favouritesOnly, int page, int size) {
         return Page.of(search(query, category, sort, favouritesOnly), page, size);
     }
 
     /** Foods that fit into the calories still left, richest in protein first. */
-    public synchronized List<Food> fitting(double remainingCalories, int count) {
+    public List<Food> fitting(double remainingCalories, int count) {
         return foods.stream()
             .filter(f -> f.getCalories() > 0 && f.getCalories() <= remainingCalories)
             .sorted(new ProteinComparator())
@@ -123,21 +120,21 @@ public class FoodService {
     }
 
     // ---------- favourites ----------
-    public synchronized void addFavourite(int id) throws FoodNotFoundException, SQLException {
+    public void addFavourite(int id) throws FoodNotFoundException, SQLException {
         Food food = findById(id);
         if (favourites.add(food)) favouriteDao.add(id);
     }
 
-    public synchronized boolean removeFavourite(int id) throws SQLException {
+    public boolean removeFavourite(int id) throws SQLException {
         Food food = byId.get(Integer.valueOf(id));
         boolean removed = food != null && favourites.remove(food);
         if (removed) favouriteDao.remove(id);
         return removed;
     }
 
-    public synchronized boolean isFavourite(Food food) { return favourites.contains(food); }
+    public boolean isFavourite(Food food) { return favourites.contains(food); }
 
-    public synchronized ArrayList<Food> getFavourites() {
+    public ArrayList<Food> getFavourites() {
         ArrayList<Food> result = new ArrayList<>(favourites);
         Collections.sort(result);
         return result;
@@ -149,7 +146,7 @@ public class FoodService {
         while (recentSearches.size() > 5) recentSearches.removeLast();
     }
 
-    public synchronized ArrayList<Food> getTopProtein(int count) {
+    public ArrayList<Food> getTopProtein(int count) {
         PriorityQueue<Food> queue = new PriorityQueue<>(11, new ProteinComparator());
         queue.addAll(foods);
         ArrayList<Food> result = new ArrayList<>();
@@ -157,14 +154,14 @@ public class FoodService {
         return result;
     }
 
-    public synchronized ArrayList<String> getRecentSearches() { return new ArrayList<>(recentSearches); }
+    public ArrayList<String> getRecentSearches() { return new ArrayList<>(recentSearches); }
 
-    public synchronized boolean nameExists(String name, int ignoreId) {
+    public boolean nameExists(String name, int ignoreId) {
         return foods.stream().anyMatch(f -> f.getId() != ignoreId && f.getName().equalsIgnoreCase(name));
     }
 
     // ---------- custom foods: Create / Update / Delete ----------
-    public synchronized Food addCustom(String name, String category, String serving, double cal,
+    public Food addCustom(String name, String category, String serving, double cal,
                                        double protein, double carbs, double fat, double fibre) throws SQLException {
         int id = nextId;
         Food food = FoodFactory.create(id, name, category, serving, cal, protein, carbs, fat, fibre);
@@ -175,7 +172,7 @@ public class FoodService {
         return food;
     }
 
-    public synchronized Food updateCustom(int id, String name, String category, String serving, double cal,
+    public Food updateCustom(int id, String name, String category, String serving, double cal,
                                           double protein, double carbs, double fat, double fibre)
             throws FoodNotFoundException, InvalidInputException, SQLException {
         Food old = findById(id);
@@ -190,7 +187,7 @@ public class FoodService {
 
     public static boolean isCustomId(int id) { return id >= FIRST_CUSTOM_ID; }
 
-    public synchronized boolean deleteCustom(int id) throws SQLException {
+    public boolean deleteCustom(int id) throws SQLException {
         Food food = byId.get(Integer.valueOf(id));
         if (food == null || !isCustomId(id)) return false;
         if (!foodDao.delete(Integer.valueOf(id))) return false;
@@ -200,7 +197,7 @@ public class FoodService {
         return foods.remove(food);
     }
 
-    public synchronized int customCount() {
+    public int customCount() {
         return (int) foods.stream().filter(f -> isCustomId(f.getId())).count();
     }
 }

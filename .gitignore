@@ -13,3 +13,7 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+out/
+data/
+*.class

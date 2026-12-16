@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Iterator;
-import concurrent.ActivityEvent;
+import service.ActivityEvent;
 import model.*;
 import service.FoodService;
 import utility.Page;
@@ -118,7 +118,7 @@ public class Json {
         for (int i = 0; i < list.size(); i++) {
             if (i > 0) b.append(",");
             ActivityEvent e = list.get(i);
-            b.append("{\"time\":").append(quote(e.getTime())).append(",\"thread\":").append(quote(e.getThreadName()))
+            b.append("{\"time\":").append(quote(e.getTime())).append(",\"thread\":").append(quote(e.getSource()))
                 .append(",\"message\":").append(quote(e.getMessage())).append("}");
         }
         return b.append("]").toString();

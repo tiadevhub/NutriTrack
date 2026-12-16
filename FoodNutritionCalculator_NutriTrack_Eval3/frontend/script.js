@@ -11,7 +11,6 @@ let allFoods = [];
 let favouritesOnly = false;
 let page = 1;
 let toastTimer = null;
-let labTimer = null;
 let currentView = "dashboard";
 
 /* ---------- helpers ---------- */
@@ -65,11 +64,10 @@ function showView(name) {
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === name));
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   window.scrollTo(0, 0);
-  clearInterval(labTimer);
-  if (name === "lab") { loadSystem().catch(showError); labTimer = setInterval(() => loadSystem().catch(() => {}), 3000); }
   if (name === "insights") loadInsights().catch(showError);
   if (name === "dashboard") { loadActivity().catch(() => {}); }
   if (name === "data") loadBackups().catch(showError);
+  if (name === "wellness") loadWellness().catch(showError);
 }
 document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", () => showView(tab.dataset.view)));
 
@@ -161,6 +159,8 @@ function buildFoodCard(food) {
   btn.type = "button";
   btn.onclick = async () => {
     try {
+      const allergyCheck = await request(`/allergies/check?id=${food.id}`);
+      if (allergyCheck.matches.length && !confirm(`This food name/category matches your saved ingredient reminder(s): ${allergyCheck.matches.join(", ")}. Check the food label carefully. Add anyway?`)) return;
       await post("/add", {id: food.id, meal: meal.value, servings: qty.value});
       toast(`${food.name} added to ${meal.value}.`);
       await loadMeals();
@@ -341,10 +341,10 @@ async function loadActivity() {
   if (!items.length) list.append(el("li", "muted", "Nothing yet. Actions you take appear here."));
   items.forEach(e => {
     const li = el("li");
-    li.append(el("time", "", e.time.substring(5)), el("span", "", e.message), el("span", "who", e.thread));
+    li.append(el("time", "", e.time.substring(5)), el("span", "", e.message), el("span", "who", "NutriTrack"));
     list.append(li);
   });
-  $("activityMeta").textContent = "Written by a background thread";
+  $("activityMeta").textContent = "Saved directly to the activity log";
 }
 
 /* ---------- meals ---------- */
@@ -716,97 +716,116 @@ $("backupBtn").addEventListener("click", async () => {
   } catch (e) { showError(e); }
 });
 
-/* ---------- lab ---------- */
-function stateChip(state) { return el("span", "state-chip st-" + state, state); }
-async function loadSystem() {
-  const s = await request("/system");
-  const table = $("threadTable");
-  table.innerHTML = "";
-  const head = el("tr");
-  ["Thread", "State", "Daemon", "Priority"].forEach(t => head.append(el("th", "", t)));
-  table.append(head);
-  s.threads.forEach(t => {
-    const row = el("tr");
-    const st = el("td"); st.append(stateChip(t.state));
-    row.append(el("td", "", t.name), st, el("td", "", t.daemon ? "yes" : "no"), el("td", "", String(t.priority)));
-    table.append(row);
-  });
-  $("labServed").textContent = `${plural(s.requestsServed, "request")} served · answered by ${s.currentThread}`;
 
-  const box = $("bufferBox");
-  box.innerHTML = "";
-  const filled = Math.round(s.logger.queued / s.logger.capacity * 20);
-  const slots = el("div", "buffer-slots");
-  for (let i = 0; i < 20; i++) slots.append(el("i", i < filled ? "on" : ""));
-  box.append(el("div", "", `Buffer: ${s.logger.queued} of ${s.logger.capacity} slots used`), slots,
-    el("small", "muted", `${s.logger.produced} events produced · ${s.logger.consumed} consumed · auto-saver every ${s.autoSaver.intervalSeconds} s (runs: ${s.autoSaver.runs}, last: ${s.autoSaver.lastRun})`));
-  $("dbUrl").textContent = s.database.url;
-  const facts = $("dbFacts");
-  facts.innerHTML = "";
-  [["Foods", s.database.foods], ["Favourites", s.database.favourites], ["Meal entries", s.database.mealEntries],
-   ["Saved days", s.database.savedDays], ["Activity rows", s.database.activity]].forEach(p => {
-    const wrap = el("div");
-    wrap.append(el("dt", "", p[0]), el("dd", "", String(p[1])));
-    facts.append(wrap);
+/* ---------- wellness additions ---------- */
+async function loadWellness() {
+  const data = await request("/wellness");
+  $("waterTotal").textContent = `${data.waterMl} ml`;
+  $("waterProgress").style.width = Math.min(100, data.waterMl / 2000 * 100) + "%";
+  $("waterNote").textContent = data.waterMl >= 2000
+    ? "Daily reference reached. Well done."
+    : `${2000 - data.waterMl} ml to go (about ${Math.ceil((2000 - data.waterMl) / 250)} glasses of 250 ml).`;
+  const allergyBox = $("allergyList"); allergyBox.innerHTML = "";
+  if (!data.allergies.length) allergyBox.append(el("p", "empty-note", "No ingredients saved yet."));
+  data.allergies.forEach(item => {
+    const row = el("div", "custom-row"); row.append(el("strong", "", item));
+    const btn = el("button", "button button-ghost", "Remove"); btn.type="button";
+    btn.onclick = async () => { await post("/allergies/remove", {allergy:item}); loadWellness().catch(showError); };
+    row.append(btn); allergyBox.append(row);
   });
+  await loadAdditionalWellnessTools();
 }
-$("raceForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  const btn = e.target.querySelector("button");
-  btn.disabled = true; btn.textContent = "Running…";
+
+async function loadAdditionalWellnessTools() {
+  const report = await request("/report");
+  const meals = await request("/meals");
+  const weekly = await request("/weekly");
+  const alerts = $("deficiencyAlerts"); alerts.innerHTML = "";
+  const nutrientTargets = [
+    ["Protein", report.protein, meals.targets?.protein || 50],
+    ["Fibre", report.fibre, meals.targets?.fibre || 25]
+  ];
+  nutrientTargets.forEach(([name, actual, target]) => {
+    const row=el("div","custom-row");
+    row.append(el("strong","",`${name}: ${number(actual)} / ${number(target)} g`));
+    row.append(el("small","",actual < target ? `Below your set reference by ${number(target-actual)} g.` : "Target reached.")); alerts.append(row);
+  });
+  if (!alerts.children.length) alerts.append(el("p","empty-note","No alerts."));
+  ["nutritrack-meal-cost", "nutritrack-expiry-items"].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+  const goalBox=$("goalAchievement"); goalBox.innerHTML="";
+  const percent = meals.goal > 0 ? Math.min(100, meals.calories / meals.goal * 100) : 0;
+  goalBox.append(el("strong","",`Today: ${number(meals.calories)} / ${number(meals.goal)} kcal (${Math.round(percent)}%)`));
+  goalBox.append(track(percent));
+  goalBox.append(el("small","",`${weekly.daysWithinGoal} of ${weekly.distinctDates} saved days were within the calorie goal.`));
+}
+
+/* Diet plan: split the calorie goal across meals, pick allergy-safe foods and scale servings to hit each share. */
+function foodMatchesAvoid(food, avoid) {
+  const text = `${food.name} ${food.category} ${food.serving}`.toLowerCase();
+  return avoid.some(a => text.includes(a.toLowerCase()));
+}
+let dietShuffle = 0;
+$("dietPlanBtn").addEventListener("click", async () => {
   try {
-    const r = await request(`/lab/race?threads=${$("raceThreads").value}&increments=${$("raceIncrements").value}`);
-    const box = $("raceResult");
-    box.innerHTML = "";
-    box.append(el("p", "muted small", `${r.threads} threads × ${r.increments} increments. Expected total: ${r.expected}.`));
-    [["Plain int", r.unsafe, "No protection: updates get lost."],
-     ["volatile int", r.volatile, "Visible to every thread, but count++ is still three steps."],
-     ["synchronized method", r.synchronized, "The lock makes each increment atomic."]].forEach(p => {
-      const lost = r.expected - p[1].value;
-      const row = el("div", "race-row");
-      const head = el("div", "bar-head");
-      const b = el("b", lost === 0 ? "good" : "bad", `${p[1].value} ${lost === 0 ? "· correct" : `· ${lost} lost`}`);
-      head.append(el("span", "", `${p[0]} (${p[1].ms} ms)`), b);
-      const t = track(percentOf(p[1].value, r.expected), lost === 0 ? "var(--leaf)" : "var(--chilli)", true);
-      row.append(head, t, el("small", "muted", p[2]));
-      box.append(row);
+    const [data, well] = await Promise.all([request("/meals"), request("/wellness")]);
+    const goal = Number(data.goal) || 0;
+    const safe = allFoods.filter(f => !foodMatchesAvoid(f, well.allergies));
+    const by = cat => safe.filter(f => f.category === cat);
+    const pick = (list, n) => list.length ? list[(dietShuffle + n) % list.length] : null;
+    const protein = by("Protein Foods"), grains = by("Grains"), veg = by("Vegetables"), fruit = by("Fruits"), dairy = by("Dairy");
+    const plan = [
+      ["Breakfast", .25, [pick(grains, 0), pick(dairy, 0), pick(fruit, 0)]],
+      ["Lunch", .35, [pick(protein, 0), pick(grains, 1), pick(veg, 0)]],
+      ["Dinner", .30, [pick(protein, 1), pick(veg, 1), pick(grains, 2)]],
+      ["Snack", .10, [pick(fruit, 1), pick(dairy, 1)]]
+    ];
+    const box = $("dietPlanResult"); box.innerHTML = "";
+    let planTotal = 0, planProtein = 0, any = false;
+    plan.forEach(([meal, share, foods]) => {
+      const chosen = [...new Set(foods.filter(Boolean))];
+      if (!chosen.length) return;
+      any = true;
+      const baseKcal = chosen.reduce((t, f) => t + f.calories, 0);
+      const target = goal * share;
+      const factor = baseKcal > 0 ? Math.min(3, Math.max(0.5, Math.round(target / baseKcal * 2) / 2)) : 1;
+      const kcal = baseKcal * factor, prot = chosen.reduce((t, f) => t + f.protein, 0) * factor;
+      planTotal += kcal; planProtein += prot;
+      const row = el("div", "custom-row"); const info = el("div");
+      info.append(el("strong", "", `${meal} · about ${number(kcal)} kcal`),
+        el("small", "", chosen.map(f => `${servingText(factor)} x ${f.name}`).join(", ")));
+      row.append(info); box.append(row);
     });
-    if (r.unsafe.value === r.expected) box.append(el("p", "muted small", "The plain counter got lucky this time. Lost updates need threads to overlap, so run it again or raise the increments."));
+    if (!any) { box.append(el("p", "empty-note", "Add more foods to your library (or review your ingredient reminders) to get a plan.")); return; }
+    box.append(el("small", "", `Plan total: ${number(planTotal)} kcal vs goal ${number(goal)} kcal, about ${number(planProtein)} g protein. `
+      + (well.allergies.length ? `Skipped foods matching: ${well.allergies.join(", ")}. ` : "")
+      + "Click again for a different combination. This is a simple suggestion, not a medical diet prescription."));
+    dietShuffle++;
   } catch (err) { showError(err); }
-  btn.disabled = false; btn.textContent = "Run race";
 });
-$("statesBtn").addEventListener("click", async e => {
-  const btn = e.target;
-  btn.disabled = true; btn.textContent = "Running…";
-  try {
-    const r = await request("/lab/states");
-    const box = $("statesResult");
-    box.innerHTML = "";
-    r.phases.forEach(ph => {
-      const sec = el("div");
-      sec.append(el("h4", "", ph.title));
-      const table = el("table", "plain");
-      const head = el("tr");
-      ["Thread", "State", "Daemon", "Priority"].forEach(t => head.append(el("th", "", t)));
-      table.append(head);
-      ph.rows.forEach(row => {
-        const tr = el("tr");
-        const st = el("td"); st.append(stateChip(row.state));
-        tr.append(el("td", "", row.name), st, el("td", "", row.daemon ? "yes" : "no"), el("td", "", String(row.priority)));
-        table.append(tr);
-      });
-      const wrap = el("div", "table-wrap"); wrap.append(table);
-      sec.append(wrap);
-      box.append(sec);
-    });
-    const tr = el("div");
-    tr.append(el("h4", "", "Execution trace"));
-    const ul = el("ol", "trace");
-    r.trace.forEach(t => ul.append(el("li", "", t)));
-    tr.append(ul);
-    box.append(tr);
-  } catch (err) { showError(err); }
-  btn.disabled = false; btn.textContent = "Run states demo";
+
+$("nutrientSearchForm").addEventListener("submit",e=>{e.preventDefault();const key=$("nutrientName").value,min=Number($("nutrientMinimum").value);const matches=allFoods.filter(food=>Number(food[key]||0)>=min).sort((a,b)=>Number(b[key]||0)-Number(a[key]||0));const box=$("nutrientResults");box.innerHTML="";if(!matches.length)box.append(el("p","empty-note","No foods match this nutrient range."));matches.slice(0,30).forEach(food=>{const row=el("div","custom-row");row.append(el("strong","",food.name),el("small","",`${number(food[key])} ${key==="calories"?"kcal":"g"} per serving`));box.append(row);});});
+
+$("waterForm").addEventListener("submit", async e => { e.preventDefault(); try { await post("/water/add", {ml:$("waterAmount").value}); await loadWellness(); toast("Water intake updated."); } catch(err){showError(err);} });
+$("allergyForm").addEventListener("submit", async e => { e.preventDefault(); try { await post("/allergies/add", {allergy:$("allergyInput").value}); $("allergyInput").value=""; await loadWellness(); } catch(err){showError(err);} });
+let recipeShuffle = 0;
+async function loadRecipes() {
+  const data = await request("/recipes?shuffle=" + recipeShuffle++);
+  const box = $("recipeList"); box.innerHTML = "";
+  if (!data.ideas.length) box.append(el("p", "empty-note", "Add protein, grain or vegetable foods to your library to get meal ideas."));
+  data.ideas.forEach(idea => {
+    const row = el("div", "custom-row"); const info = el("div");
+    info.append(el("strong", "", idea.name), el("small", "", idea.items.join(" + ")),
+      el("small", "", `${number(idea.calories)} kcal · ${number(idea.protein)} g protein · ${number(idea.fibre)} g fibre`));
+    row.append(info); box.append(row);
+  });
+  if (data.skipped.length) box.append(el("small", "", `Skipped foods matching your reminders: ${data.skipped.join(", ")}.`));
+}
+$("recipeRefresh").addEventListener("click", () => loadRecipes().catch(showError));
+document.querySelectorAll("#waterQuick [data-ml]").forEach(b => b.addEventListener("click", async () => {
+  try { await post("/water/add", {ml: b.dataset.ml}); await loadWellness(); toast("Water intake updated."); } catch (err) { showError(err); }
+}));
+$("waterReset").addEventListener("click", async () => {
+  try { await post("/water/reset", {}); await loadWellness(); toast("Today's water total was reset."); } catch (err) { showError(err); }
 });
 
 /* ---------- start ---------- */

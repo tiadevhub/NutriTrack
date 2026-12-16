@@ -16,7 +16,6 @@ import model.*;
 /**
  * Today's meals, the calorie goal and the saved-day history.
  * Working copy in collections, permanent copy in the database (write-through on every change).
- * Synchronized methods: request threads and the auto-saver thread share this object safely.
  */
 public class MealService {
     private final LinkedHashMap<String, Meal> meals = new LinkedHashMap<>();
@@ -67,10 +66,10 @@ public class MealService {
         currentDate = today;
     }
 
-    public synchronized String getCurrentDate() { return currentDate; }
+    public String getCurrentDate() { return currentDate; }
 
     // ---------- meal changes (all write-through) ----------
-    public synchronized void addFood(String mealName, Food food, double servings)
+    public void addFood(String mealName, Food food, double servings)
             throws InvalidInputException, SQLException {
         rollDayIfNeeded();
         Meal meal = requireMeal(mealName);
@@ -78,7 +77,7 @@ public class MealService {
         entryDao.save(currentDate, mealName, food.getId(), meal.findItem(food.getId()).getServings());
     }
 
-    public synchronized void updateServings(String mealName, int foodId, double servings)
+    public void updateServings(String mealName, int foodId, double servings)
             throws InvalidInputException, SQLException {
         rollDayIfNeeded();
         Meal meal = requireMeal(mealName);
@@ -86,7 +85,7 @@ public class MealService {
         entryDao.save(currentDate, mealName, foodId, servings);
     }
 
-    public synchronized boolean removeFood(String mealName, int foodId) throws SQLException {
+    public boolean removeFood(String mealName, int foodId) throws SQLException {
         rollDayIfNeeded();
         Meal meal = meals.get(mealName);
         if (meal == null || !meal.removeFood(foodId)) return false;
@@ -94,7 +93,7 @@ public class MealService {
         return true;
     }
 
-    public synchronized void clearMeal(String mealName) throws InvalidInputException, SQLException {
+    public void clearMeal(String mealName) throws InvalidInputException, SQLException {
         rollDayIfNeeded();
         requireMeal(mealName).clear();
         entryDao.clearMeal(currentDate, mealName);
@@ -106,7 +105,7 @@ public class MealService {
         return meal;
     }
 
-    public synchronized int removeFoodEverywhere(int foodId) throws SQLException {
+    public int removeFoodEverywhere(int foodId) throws SQLException {
         int removed = 0;
         Iterator<Meal> it = meals.values().iterator();
         while (it.hasNext()) {
@@ -116,22 +115,22 @@ public class MealService {
         return removed;
     }
 
-    public synchronized void replaceFood(Food updated) {
+    public void replaceFood(Food updated) {
         Iterator<Meal> it = meals.values().iterator();
         while (it.hasNext()) it.next().replaceFood(updated);
     }
 
-    public synchronized LinkedHashMap<String, Meal> getMeals() { return meals; }
+    public LinkedHashMap<String, Meal> getMeals() { return meals; }
 
-    public synchronized void setGoal(double goal) throws SQLException {
+    public void setGoal(double goal) throws SQLException {
         if (Double.isNaN(goal) || Double.isInfinite(goal) || goal < 500 || goal > 10000)
             throw new InvalidGoalException("Please enter a goal between 500 and 10000 kcal.");
         settingsDao.put("calorie_goal", String.valueOf(goal));
         calorieGoal = goal;
     }
-    public synchronized double getGoal() { return calorieGoal; }
+    public double getGoal() { return calorieGoal; }
 
-    public synchronized double total(int type) {
+    public double total(int type) {
         double sum = 0;
         Iterator<Meal> it = meals.values().iterator();
         while (it.hasNext()) {
@@ -146,7 +145,7 @@ public class MealService {
     }
 
     /** Every meal entry of today in one list (used by the stream reports). */
-    public synchronized ArrayList<MealItem> allItems() {
+    public ArrayList<MealItem> allItems() {
         ArrayList<MealItem> all = new ArrayList<>();
         Iterator<Meal> it = meals.values().iterator();
         while (it.hasNext()) all.addAll(it.next().getItems());
@@ -169,44 +168,29 @@ public class MealService {
             summary.toString());
     }
 
-    public synchronized void saveDay(String date) throws SQLException {
+    public void saveDay(String date) throws SQLException {
         rollDayIfNeeded();
         historyDao.save(buildRecord(date));       // UPDATE if the date exists, else INSERT
     }
 
-    private String lastAutoSaved = "";
-
-    /** Called by the auto-saver daemon thread. Returns true only when the day changed since the last auto-save. */
-    public synchronized boolean autoSave() throws SQLException {
-        rollDayIfNeeded();
-        if (allItems().isEmpty()) return false;
-        HistoryRecord record = buildRecord(currentDate);
-        String fingerprint = record.getDate() + "|" + record.getSummary() + "|" + record.getProtein() + "|"
-            + record.getCarbs() + "|" + record.getFat() + "|" + record.getGoal();
-        if (fingerprint.equals(lastAutoSaved)) return false;
-        historyDao.save(record);
-        lastAutoSaved = fingerprint;
-        return true;
-    }
-
     /** Used by restore: writes a saved day back (replaces the same date). */
-    public synchronized void restoreDay(HistoryRecord record) throws SQLException {
+    public void restoreDay(HistoryRecord record) throws SQLException {
         historyDao.save(record);
     }
 
-    public synchronized ArrayList<HistoryRecord> getHistory() throws SQLException { return historyDao.readAll(); }
+    public ArrayList<HistoryRecord> getHistory() throws SQLException { return historyDao.readAll(); }
 
-    public synchronized boolean deleteHistory(String date) throws SQLException { return historyDao.delete(date); }
+    public boolean deleteHistory(String date) throws SQLException { return historyDao.delete(date); }
 
     // ---------- status and targets ----------
-    public synchronized String goalStatus() {
+    public String goalStatus() {
         double consumed = total(NutritionInfo.CALORIES);
         if (consumed > calorieGoal) return "Goal exceeded";
         if (consumed >= calorieGoal) return "Goal reached";
         return "In progress";
     }
 
-    public synchronized String goalStatusDetail() {
+    public String goalStatusDetail() {
         double consumed = total(NutritionInfo.CALORIES);
         if (consumed == 0) return "Nothing logged yet: " + Math.round(calorieGoal) + " kcal remaining";
         if (consumed > calorieGoal) return "Over goal by " + Math.round(consumed - calorieGoal) + " kcal";
@@ -214,7 +198,7 @@ public class MealService {
         return "Under goal: " + Math.round(calorieGoal - consumed) + " kcal remaining";
     }
 
-    public synchronized double target(int type) {
+    public double target(int type) {
         if (type == NutritionInfo.CALORIES) return calorieGoal;
         if (type == NutritionInfo.PROTEIN) return calorieGoal * 0.20 / 4;
         if (type == NutritionInfo.CARBS) return calorieGoal * 0.50 / 4;
@@ -222,14 +206,14 @@ public class MealService {
         return calorieGoal / 1000 * 14;
     }
 
-    public synchronized double mealPercent(String mealName) {
+    public double mealPercent(String mealName) {
         double all = total(NutritionInfo.CALORIES);
         Meal m = meals.get(mealName);
         if (m == null || all <= 0) return 0;
         return m.getCalories() / all * 100;
     }
 
-    public synchronized LinkedHashMap<String, Double> servingsByFood() {
+    public LinkedHashMap<String, Double> servingsByFood() {
         LinkedHashMap<String, Double> totals = new LinkedHashMap<>();
         for (MealItem item : allItems()) {
             String name = item.getFood().getName();
@@ -239,7 +223,7 @@ public class MealService {
         return totals;
     }
 
-    public synchronized String mostConsumedFood() {
+    public String mostConsumedFood() {
         String best = null;
         double bestServings = 0;
         LinkedHashMap<String, Double> totals = servingsByFood();
@@ -255,7 +239,7 @@ public class MealService {
         return best;
     }
 
-    public synchronized Meal highestProteinMeal() {
+    public Meal highestProteinMeal() {
         Meal best = null;
         double bestProtein = 0;
         Iterator<Meal> it = meals.values().iterator();
